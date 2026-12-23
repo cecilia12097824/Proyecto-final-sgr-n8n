@@ -63,9 +63,11 @@ Reglas estrictas:
 - Estructura:
   1. Resumen del asiento (SGR, moneda, aporte, contingente, rendimiento y total).
   2. Análisis de variación y desvíos (porcentaje sobre aporte y alerta si hay contingente negativo).
-Agente autónomo con RAG en n8n para asientos contables SGR
-## 7. Capturas de Pantalla
 
+Agente autónomo con RAG en n8n para asientos contables SGR
+```
+## 7. Capturas de Pantalla
+   
 ![Vista general del workflow](CANVAS%20WORKFLOW.png)
 ![Informe limpio en Telegram](Captura%20mensaje%20telegram.png)
 ![Salida de Gmail y Telegram](workflow%20salida%20gmail%20telegram.png)
