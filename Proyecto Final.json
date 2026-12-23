@@ -1,0 +1,472 @@
+{
+  "name": "Proyecto Final",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "INFORMACION OCTUBRE",
+        "formDescription": "SGR",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nombre"
+            },
+            {
+              "fieldLabel": "monto aporte"
+            },
+            {
+              "fieldLabel": "monto contingente"
+            },
+            {
+              "fieldLabel": "monto rendimiento"
+            },
+            {
+              "fieldLabel": "moneda"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -1552,
+        -240
+      ],
+      "id": "b000b759-8ca2-4199-9486-f23a4ce86fd0",
+      "name": "On form submission",
+      "webhookId": "05472e2a-a6ee-4248-961f-b385a5bccf6c"
+    },
+    {
+      "parameters": {
+        "jsCode": "function parseMontoAR(valor) {\n  if (valor === null || valor === undefined) return 0;\n  const limpio = String(valor)\n    .trim()\n    .replace(/\\./g, '')\n    .replace(',', '.');\n  if (limpio === '') return 0;\n  const num = Number(limpio);\n  return Number.isNaN(num) ? 0 : num;\n}\n\nreturn items.map((item) => {\n  const data = item.json || {};\n\n  const nombre = String(data['Nombre'] || '').trim();\n  const moneda = String(data['moneda'] || '').trim();\n\n  const aporteVacio = String(data['monto aporte'] ?? '').trim() === '';\n  const contingenteVacio = String(data['monto contingente'] ?? '').trim() === '';\n  const rendimientoVacio = String(data['monto rendimiento'] ?? '').trim() === '';\n\n  const montoAporte = parseMontoAR(data['monto aporte']);\n  const montoContingente = parseMontoAR(data['monto contingente']);\n  const montoRendimiento = parseMontoAR(data['monto rendimiento']);\n\n  const totalInformado = montoAporte + montoContingente + montoRendimiento;\n\n  const camposFaltantes = [];\n  if (!nombre) camposFaltantes.push('Nombre');\n  if (!moneda) camposFaltantes.push('moneda');\n  if (contingenteVacio) camposFaltantes.push('monto contingente');\n\n  return {\n    json: {\n      nombre,\n      moneda,\n      monto_aporte: montoAporte,\n      monto_contingente: montoContingente,\n      monto_rendimiento: montoRendimiento,\n      total_informado: totalInformado,\n      aporte_vacio: aporteVacio,\n      contingente_vacio: contingenteVacio,\n      rendimiento_vacio: rendimientoVacio,\n      tiene_faltantes: camposFaltantes.length > 0,\n      campos_faltantes: camposFaltantes,\n      submitted_at: data['submittedAt'] || '',\n      form_mode: data['formMode'] || '',\n    },\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1232,
+        -240
+      ],
+      "id": "19ae0c63-75d5-42e3-80cb-cea83f4c6ec3",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "23d91e01-b644-4c1b-9791-652570b098ca",
+              "leftValue": "={{ Boolean($json.tiene_faltantes) }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -848,
+        -240
+      ],
+      "id": "fd2fb136-b8a5-43e5-8348-9f01f86fd600",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "MCGARBARINO78@GMAIL.COM",
+        "subject": "Buenos Dias",
+        "message": "El formulario tiene datos faltantes. Se detiene su registracion. Complete los datos para volver a enviar.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -208,
+        -256
+      ],
+      "id": "1807487c-c65a-475c-8a67-79713258c97e",
+      "name": "Send a message1",
+      "webhookId": "a70bcc2a-3da6-4227-9e9e-dd51f810236c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QFS3GWJ4cuvDUn0c",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Generá el informe de Telegram para la SGR en texto plano (sin **, *, _, bloques de código ni [insertar ...]).\nNO incluyas autorizador, aprobadores, correos ni reglas de firma (eso va solo por mail).\n\nDATOS DEL ASIENTO:\n- SGR: {{ $json.nombre }}\n- Moneda: {{ $json.moneda }}\n- Aporte: {{ $json.monto_aporte }}\n- Contingente: {{ $json.monto_contingente }}\n- Rendimiento: {{ $json.monto_rendimiento }}\n- Total informado: {{ $json.total_informado }}\n- Rendimiento sobre aporte (calculado): {{ ((Number($json.monto_rendimiento) / Number($json.monto_aporte)) * 100).toFixed(2) }}%\n\nREFERENCIA EXTERNA DE MERCADO / FONDOS:\n{{ $json.benchmarks_mercado }}\n\nRedactá solo:\n1. Resumen del asiento (SGR, moneda, aporte, contingente, rendimiento y total).\n2. Análisis de variación y desvío (explicá el porcentaje y la señal de alerta del contingente negativo).\n3. Comparativa contra la referencia externa (indicá si está por encima, debajo o sin dato comparable; si falta fecha o plazo, aclaralo en 1 línea).",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -576,
+        -48
+      ],
+      "id": "06dbafc4-79d6-4086-bc9e-5fb14c57dda3",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        -528,
+        304
+      ],
+      "id": "e3d2460d-26f0-47d9-a82e-08c789016270",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "SDVKatroU0rAZmNr",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Políticas contables y reglas de autorización/reporte para asientos SGR (umbral de $5.000.000, correos de Facundo Ramallo y María Cecilia Garbarino, y reporte al grupo Gerencia Contaduría tras la aprobación).",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "vector_store_key"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        -288,
+        176
+      ],
+      "id": "559ab1c3-69b2-4dc8-bb88-997bf355725c",
+      "name": "Simple Vector Store"
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        336
+      ],
+      "id": "43563a9a-d28c-48df-bce5-9c54a4b60bc2",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "SDVKatroU0rAZmNr",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1088,
+        -64
+      ],
+      "id": "1208f550-9b3b-44d4-ab0a-325e95872f57",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "03e841fb-4859-4c5a-b22c-4b2b2d4447c6",
+              "name": "politicas",
+              "value": "Políticas operativas SGR (fuente: sgr.xlsx, hoja Politicas): 1. Si los asientos son mayores a $5.000.000, pedir autorización por mail a Facundo Ramallo (facunramallo@gmail.com). 2. Si los asientos son menores a $5.000.000, pedir autorización por mail a María Cecilia Garbarino (mcgarbarino78@gmail.com). 3. Luego de la aprobación, emitir un reporte financiero de SGR con los aumentos o pérdidas generadas al grupo de Telegram \"Gerencia Contaduría\" y emitir una opinión sobre si dichas variaciones coinciden con el mercado.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -896,
+        -64
+      ],
+      "id": "8a40a1f5-284d-47ff-8298-fcd642941038",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "vector_store_key"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        -992,
+        160
+      ],
+      "id": "74f84bc1-bf71-4afd-b6b3-792d9847fc80",
+      "name": "Simple Vector Store1"
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        -1072,
+        272
+      ],
+      "id": "c4cb771c-0002-46ac-926e-6c87a8fd80b0",
+      "name": "Embeddings Ollama1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "SDVKatroU0rAZmNr",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -816,
+        304
+      ],
+      "id": "6f6a60dd-7aef-4128-9d80-5459c25b09d6",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ Number($('Code in JavaScript1').first()?.json?.total_informado ?? $('Code in JavaScript1').first()?.json?.monto_aporte ?? 0) > 5000000 ? 'facunramallo@gmail.com' : 'mcgarbarino78@gmail.com' }}",
+        "subject": "=Autorización SGR - {{ $('Code in JavaScript1').first()?.json?.nombre ?? 'Sin nombre' }}",
+        "emailType": "text",
+        "message": "=Solicitud de autorización de asiento SGR  SGR: {{ $('If').first()?.json?.nombre }} Concepto: Asiento contable / Rendimiento y variación ({{ $('If').first()?.json?.moneda }}) Importe: {{ $('If').first()?.json?.total_informado }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        -160
+      ],
+      "id": "3f40685f-1ccd-4a36-b5cc-148a2d526529",
+      "name": "Send a message",
+      "webhookId": "c90d6402-86a5-435b-afe3-ea58b6c391a2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QFS3GWJ4cuvDUn0c",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "-5370504085",
+        "text": "={{ (() => { let t = String($json.output ?? ''); t = t.replace(/^\"|\"$/g, '').replace(/\\\\n/g, '\\n'); const start = t.indexOf('Resumen del asiento'); if (start !== -1) t = t.slice(start); t = t.replace(/\\n*Comparativa contra la referencia externa[\\s\\S]*$/i, ''); return t.replace(/[*_`~]/g, '').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 3500); })() }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        176,
+        80
+      ],
+      "id": "49b51ffb-dd7c-40d5-bdc6-0076a73f7edd",
+      "name": "Send a text message1",
+      "webhookId": "9ee8cd4b-14e6-48df-886b-d62632b46b2c",
+      "credentials": {
+        "telegramApi": {
+          "id": "b4r7ye563xtz4v3C",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        []
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Simple Vector Store1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Simple Vector Store1",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c4b36a28-c60f-4c1e-944b-f549b4158d5a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d152af28c3d2e9324600219d4892ac925507ff4a5d1f408f0457c62e34fba2e0"
+  },
+  "nodeGroups": [],
+  "id": "MeRY2yLCBnpqcSbc",
+  "tags": []
+}
