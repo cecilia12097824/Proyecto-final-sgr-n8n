@@ -1,4 +1,4 @@
-# Proyecto-final-sgr-n8n# Proyecto Final: Agente Autónomo con RAG en n8n — Automatización Contable SGR
+# Proyecto-final-sgr-n8n       Proyecto Final: Agente Autónomo con RAG en n8n — Automatización Contable SGR
 
 ## 1. Caso de Negocio y ROI Estimado
 
